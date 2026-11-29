@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST
 
+from . import device
 from .const import DOMAIN
 
 
@@ -40,7 +41,7 @@ class {{class}}ConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema({vol.Required(CONF_HOST): str}),
+            data_schema=probatio.Schema({probatio.Required(CONF_HOST): str}),
             errors=errors,
         )
 
@@ -61,12 +62,16 @@ class {{class}}ConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=vol.Schema(
-                {vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}
             ),
             errors=errors,
         )
 
     async def _async_try_connect(self, host: str) -> str | None:
         """Return an error key from strings.json, or None when reachable."""
-        raise NotImplementedError("try to reach the device here")
+        try:
+            await device.connect(host)
+        except TimeoutError:
+            return "cannot_connect"
+        return None

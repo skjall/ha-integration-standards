@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import CONF_INTERVAL, DEFAULT_INTERVAL, DOMAIN
+from .device import {{class}}Client
 
 if TYPE_CHECKING:
     from . import {{class}}ConfigEntry
@@ -24,10 +25,15 @@ class {{class}}Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     config_entry: {{class}}ConfigEntry
 
     def __init__(
-        self, hass: HomeAssistant, entry: {{class}}ConfigEntry, host: str
+        self,
+        hass: HomeAssistant,
+        entry: {{class}}ConfigEntry,
+        host: str,
+        client: {{class}}Client,
     ) -> None:
         """Set the polling interval from the options, not from a constant."""
         self.host = host
+        self.client = client
         super().__init__(
             hass,
             _LOGGER,
@@ -47,9 +53,13 @@ class {{class}}Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         not know.
         """
         try:
-            raise NotImplementedError("read the device here")
+            return await self.client.read()
         except TimeoutError as err:
-            raise UpdateFailed(f"{self.host} did not answer: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+                translation_placeholders={"host": self.host},
+            ) from err
 
     async def async_send_command(self, command: str) -> None:
         """Act on the device.
@@ -59,7 +69,7 @@ class {{class}}Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         and it is the reason TRY003 is switched off in pyproject.toml.
         """
         try:
-            raise NotImplementedError("write to the device here")
+            await self.client.send(command)
         except TimeoutError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
