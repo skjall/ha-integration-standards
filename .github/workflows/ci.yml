@@ -54,9 +54,7 @@ jobs:
         working-directory: /tmp/acme
         run: |
           pip install pyyaml
-          # Only what the scaffold can hold before the device is filled in:
-          # its own tests patch a client that the developer still writes.
-          for gate in verify release-config quality-scale; do
+          for gate in verify release-config quality-scale tests coverage types; do
             python3 scripts/_ha_standards/run.py "$gate"
           done
 

@@ -7,6 +7,7 @@ from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 
+from . import device
 from .const import DOMAIN
 from .coordinator import {{class}}Coordinator
 
@@ -21,18 +22,20 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: {{class}}ConfigEntry
 ) -> bool:
     """Set up a device from a config entry."""
-    coordinator = {{class}}Coordinator(hass, entry, entry.data[CONF_HOST])
-
+    host = entry.data[CONF_HOST]
     # Fail here rather than letting entities appear broken: Home Assistant
     # retries a ConfigEntryNotReady with backoff and tells the user why.
     try:
-        await coordinator.async_config_entry_first_refresh()
-    except TimeoutError as err:
+        client = await device.connect(host)
+    except device.{{class}}Unreachable as err:
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="cannot_connect",
-            translation_placeholders={"host": entry.data[CONF_HOST]},
+            translation_placeholders={"host": host},
         ) from err
+
+    coordinator = {{class}}Coordinator(hass, entry, host, client)
+    await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
 
@@ -52,5 +55,8 @@ async def _async_options_updated(
 async def async_unload_entry(
     hass: HomeAssistant, entry: {{class}}ConfigEntry
 ) -> bool:
-    """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload a config entry, and let go of the device."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.client.close()
+    return unloaded
