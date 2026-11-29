@@ -25,13 +25,14 @@ from _ha_standards.checks import (  # noqa: E402
 
 USAGE = """usage: run.py <gate> [arguments]
 
-  quality-scale    the code holds what quality_scale.yaml claims
-  coverage         the per-module coverage floors the claimed tier requires
+  quality-scale    the code holds what quality_scale.yaml claims (integration)
+  coverage         the coverage floors, per module and overall
   commit-message   Conventional Commits, in English
   release-config   the next version can only be the honest one
   settings         GitHub takes no direct push to the default branch
-  tests            the suite, in Docker, against the targeted Home Assistant
+  tests            the suite, in Docker, on the Python the project targets
   types            mypy --strict, in the same container
+  build            the add-on image, for every architecture it lists (add-on)
   verify           the vendored files are the ones that were synced
   version          which release these checks came from
 """
@@ -90,10 +91,12 @@ def main(argv: list[str]) -> int:
     if gate == "version":
         print(__version__)
         return 0
-    if gate in ("tests", "types"):
+    if gate in ("tests", "types", "build"):
         from _ha_standards import runner
 
-        return runner.tests(rest) if gate == "tests" else runner.types(rest)
+        return {"tests": runner.tests, "types": runner.types, "build": runner.build}[
+            gate
+        ](rest)
 
     print(f"unknown gate '{gate}'\n\n{USAGE}", file=sys.stderr)
     return 1

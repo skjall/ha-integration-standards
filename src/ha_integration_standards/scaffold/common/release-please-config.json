@@ -4,12 +4,23 @@
   "bump-minor-pre-major": true,
   "packages": {
     ".": {
+      "//": "{{#integration}}",
       "changelog-path": "CHANGELOG.md",
+      "//": "{{/integration}}",
+      "//": "{{#addon}}",
+      "changelog-path": "{{slug}}/CHANGELOG.md",
+      "//": "{{/addon}}",
       "include-component-in-tag": false,
       "extra-files": [
         {
+          "//": "{{#integration}}",
           "type": "json",
           "path": "custom_components/{{domain}}/manifest.json",
+          "//": "{{/integration}}",
+          "//": "{{#addon}}",
+          "type": "yaml",
+          "path": "{{slug}}/config.yaml",
+          "//": "{{/addon}}",
           "jsonpath": "$.version"
         }
       ]

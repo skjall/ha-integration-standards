@@ -1,6 +1,10 @@
 [tool.ruff]
 target-version = "py314"
 line-length = 88
+# {{#addon}}
+# The add-on's code lives under app/, the way its image lays it out.
+src = [".", "{{slug}}/app"]
+# {{/addon}}
 
 [tool.ruff.lint]
 select = [
@@ -18,7 +22,7 @@ select = [
 ignore = [
   "D203",      # conflicts with D211
   "D213",      # conflicts with D212
-  "TRY003",    # messages live in strings.json, not in the raise
+  "TRY003",    # user-facing words live in translation files, not in the raise
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -30,8 +34,9 @@ ignore = [
 convention = "pep257"
 
 [tool.coverage.report]
-exclude_also = ["if TYPE_CHECKING:"]
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]
 
+# {{#integration}}
 [tool.ha_standards]
 # Defaults apply when a key is absent; write one down only when this project
 # genuinely differs. See docs/ha-integration-standards.md.
@@ -42,3 +47,4 @@ exclude_also = ["if TYPE_CHECKING:"]
 [tool.ha_standards.coverage]
 "config_flow.py" = 100
 "coordinator.py" = 95
+# {{/integration}}

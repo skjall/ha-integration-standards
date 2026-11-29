@@ -1,0 +1,4 @@
+# What only the tests need. What the add-on itself needs is in
+# {{slug}}/requirements.txt, and the test image installs both.
+pytest
+pytest-cov

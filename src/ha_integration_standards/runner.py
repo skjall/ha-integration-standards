@@ -1,9 +1,10 @@
 """Run the tests and the type check where they mean something.
 
 Home Assistant needs Python 3.14.2 from 2026.3 onwards, which most systems do
-not have. Running the suite on whatever interpreter happens to be installed
-means testing an API that is not the one users have. So both run in a
-container built from the version the integration targets.
+not have, and an add-on runs on whatever Python its base image carries.
+Running the suite on whatever interpreter happens to be installed means
+testing an API that is not the one users have. So both run in a container
+built from the version the project targets.
 
 Isolation is part of the point: the source is mounted read-only, the container
 runs as the calling user and without a network, so a run cannot change the
@@ -22,7 +23,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import config
-from .discovery import Integration, NoIntegrationError, find_integration
+from .discovery import NoProjectError, Project, find_project, image_name
 
 DOCKERFILE = "Dockerfile.test"
 
@@ -36,16 +37,16 @@ DOCKERFILE = "Dockerfile.test"
 MAX_IMAGE_AGE_DAYS = 7
 
 
-def _image_name(it: Integration) -> str:
-    return f"{it.domain.replace('_', '-')}-test"
+def _image_name(it: Project) -> str:
+    return f"{image_name(it)}-test"
 
 
-def _ensure_image(it: Integration) -> str:
+def _ensure_image(it: Project) -> str:
     """Build the test image when it is missing or has gone stale."""
     if not shutil.which("docker"):
         raise RuntimeError(
-            "docker is required: the suite runs against the Home Assistant "
-            "release this integration targets, not against the local Python."
+            "docker is required: the suite runs on the Python and the Home "
+            f"Assistant this {it.noun} targets, not on the local Python."
         )
     image = _image_name(it)
     age = _image_age(image)
@@ -62,8 +63,8 @@ def _ensure_image(it: Integration) -> str:
         print(f"Building {image} ...", flush=True)
     else:
         print(
-            f"Rebuilding {image}: it is {age.days} days old, and the Home "
-            "Assistant release inside it is whatever was current then.",
+            f"Rebuilding {image}: it is {age.days} days old, and "
+            f"{it.test_image_holds} inside it is whatever was current then.",
             flush=True,
         )
     subprocess.run(
@@ -100,7 +101,7 @@ def _image_age(image: str) -> timedelta | None:
 
 
 def _run(
-    it: Integration,
+    it: Project,
     image: str,
     command: list[str],
     *,
@@ -136,18 +137,18 @@ def _run(
     return subprocess.run(docker, check=False).returncode
 
 
-def _integration() -> Integration:
+def _project() -> Project:
     try:
-        return find_integration(Path.cwd())
-    except NoIntegrationError as err:
+        return find_project(Path.cwd())
+    except NoProjectError as err:
         print(f"  {err}", file=sys.stderr)
         raise SystemExit(1) from err
 
 
 def tests(argv: list[str] | None = None) -> int:
     """Run pytest inside the container, coverage report into .artefakte/."""
-    it = _integration()
-    settings = config.load(it.root)
+    it = _project()
+    settings = config.load(it)
     image = _ensure_image(it)
     report = Path(settings.coverage_report).name
     return _run(
@@ -157,7 +158,7 @@ def tests(argv: list[str] | None = None) -> int:
             "pytest",
             "-p",
             "no:cacheprovider",
-            f"--cov=custom_components.{it.domain}",
+            f"--cov={it.code.relative_to(it.root).as_posix()}",
             f"--cov-report=json:/ausgabe/{report}",
             *(argv or sys.argv[1:]),
         ],
@@ -167,9 +168,9 @@ def tests(argv: list[str] | None = None) -> int:
 
 def types(argv: list[str] | None = None) -> int:
     """Type check in the same environment. Platinum asks for strict."""
-    it = _integration()
+    it = _project()
     image = _ensure_image(it)
-    target = it.path.relative_to(it.root).as_posix()
+    target = it.code.relative_to(it.root).as_posix()
     # mypy is installed here rather than baked into the image so that a bumped
     # mypy takes effect without rebuilding. A failed install has to fail the
     # run: swallowing it turns a broken environment into "mypy: not found".
@@ -186,6 +187,69 @@ def types(argv: list[str] | None = None) -> int:
         network=True,
         as_user=False,
     )
+
+
+# The Supervisor's architecture names, as Docker spells the platform.
+PLATFORMS = {
+    "amd64": "linux/amd64",
+    "aarch64": "linux/arm64",
+    "armv7": "linux/arm/v7",
+    "armhf": "linux/arm/v6",
+    "i386": "linux/386",
+}
+
+
+def build(argv: list[str] | None = None) -> int:
+    """Build the add-on image for every architecture it is offered for.
+
+    The Supervisor builds it on the user's machine, so an image that only
+    builds on the developer's architecture fails on everyone else's - and it
+    fails there, at install time, not here. No BUILD_FROM is passed: since
+    Supervisor 2026.04 it is not, so the Dockerfile has to stand on its own.
+    """
+    it = _project()
+    if not it.has_image:
+        print(f"  build: {it.identifier} is an {it.noun}, which has no image")
+        return 1
+    if not shutil.which("docker"):
+        raise RuntimeError("docker is required to build the add-on image.")
+    if not it.arch:
+        print(f"  build: {it.version_file} lists no arch, so nothing can be built")
+        return 1
+    unknown = [arch for arch in it.arch if arch not in PLATFORMS]
+    if unknown:
+        print(f"  build: unknown architecture {', '.join(unknown)}")
+        return 1
+    for arch in it.arch:
+        print(f"Building {it.identifier} for {arch} ...", flush=True)
+        built = subprocess.run(
+            [
+                "docker",
+                "buildx",
+                "build",
+                *(argv or []),
+                "--platform",
+                PLATFORMS[arch],
+                "-t",
+                f"{image_name(it)}:{arch}",
+                str(it.path),
+            ],
+            check=False,
+        )
+        if built.returncode != 0:
+            print(f"  build: the image does not build for {arch}")
+            # Not every machine can run another architecture's binaries; the
+            # log then says so in three words that are easy to misread as a
+            # broken Dockerfile.
+            print(
+                "  If the log above says 'exec format error', this machine "
+                f"cannot run {arch} binaries. CI sets that up with "
+                "docker/setup-qemu-action; locally it takes "
+                "'docker run --privileged --rm tonistiigi/binfmt --install all'."
+            )
+            return built.returncode
+    print(f"Build: {it.identifier} builds for {', '.join(it.arch)}.")
+    return 0
 
 
 if __name__ == "__main__":

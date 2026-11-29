@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .. import config
-from ..discovery import Integration, NoIntegrationError, find_integration
+from ..discovery import Integration, NoProjectError, find_integration
 from . import brand_image
 
 
@@ -498,11 +498,11 @@ def main(argv: list[str] | None = None) -> int:
     start = Path(argv[0]) if argv else Path.cwd()
     try:
         it = find_integration(start)
-    except NoIntegrationError as err:
+    except NoProjectError as err:
         print(f"  quality scale: {err}", file=sys.stderr)
         return 1
 
-    settings = config.load(it.root)
+    settings = config.load(it)
     report = Report()
 
     if not it.quality_scale:

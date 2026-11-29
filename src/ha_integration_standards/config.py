@@ -9,6 +9,7 @@ one place, pyproject.toml, next to the rest of its tooling:
     derived_translation_keys = ["binary_sensor:valve_open"]
     unenforceable = ["discovery"]
     brand_color = "#0A7EE8"
+    python = "3.14"   # an add-on whose base image does not name its Python
 
     [tool.ha_standards.coverage]
     "config_flow.py" = 100
@@ -22,7 +23,10 @@ from __future__ import annotations
 
 import tomllib
 from dataclasses import dataclass, field
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .discovery import Project
 
 # Rules whose verdict needs a human: documentation prose, process questions,
 # the quality of a dependency. Claiming them is fine; proving them is not.
@@ -68,7 +72,6 @@ README_SECTIONS = {
     "docs-use-cases": "Use cases",
 }
 
-DEFAULT_COVERAGE = {"config_flow.py": 100.0}
 DEFAULT_OVERALL = 95.0
 
 # The house colour every brand icon is built on. It is what makes a set of
@@ -90,6 +93,7 @@ class Settings:
     unenforceable: frozenset[str] = frozenset()
     coverage_report: str = ".artefakte/coverage.json"
     brand_color: str = DEFAULT_BRAND_COLOR
+    python: str | None = None
 
     def section_for(self, rule: str) -> str | None:
         """Return the README heading a documentation rule needs."""
@@ -102,15 +106,19 @@ class Settings:
         return rule in NOT_CHECKABLE or rule in self.unenforceable
 
 
-def load(root: Path) -> Settings:
-    """Read [tool.ha_standards] from the project, with defaults applied."""
-    pyproject = root / "pyproject.toml"
+def load(project: Project) -> Settings:
+    """Read [tool.ha_standards] from the project, with defaults applied.
+
+    The coverage floors start from the ones every project of its kind has
+    (`default_coverage`, see discovery).
+    """
+    pyproject = project.root / "pyproject.toml"
     raw: dict = {}
     if pyproject.exists():
         with pyproject.open("rb") as handle:
             raw = tomllib.load(handle).get("tool", {}).get("ha_standards", {})
 
-    coverage = dict(DEFAULT_COVERAGE)
+    coverage = dict(project.default_coverage)
     coverage.update({k: float(v) for k, v in (raw.get("coverage") or {}).items()})
 
     derived: dict[str, set[str]] = {}
@@ -127,4 +135,5 @@ def load(root: Path) -> Settings:
         unenforceable=frozenset(raw.get("unenforceable") or ()),
         coverage_report=str(raw.get("coverage_report", ".artefakte/coverage.json")),
         brand_color=str(raw.get("brand_color", DEFAULT_BRAND_COLOR)),
+        python=str(raw["python"]) if raw.get("python") else None,
     )

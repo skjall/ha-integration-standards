@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from ha_integration_standards import runner
+from ha_integration_standards.discovery import Integration
 
 
 def _docker(stdout: str, returncode: int = 0) -> subprocess.CompletedProcess[str]:
@@ -71,15 +72,13 @@ def test_a_stale_image_is_rebuilt(
         ),
     )
 
-    class _It:
-        domain = "acme"
-
-    it = _It()
-    it.root = tmp_path  # type: ignore[attr-defined]
-    runner._ensure_image(it)  # type: ignore[arg-type]
+    it = Integration(root=tmp_path, path=tmp_path / "custom_components" / "acme")
+    runner._ensure_image(it)
 
     assert builds and builds[0][:2] == ["docker", "build"]
-    assert "days old" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "days old" in out
+    assert "the Home Assistant release inside it" in out
 
 
 def test_a_fresh_image_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -91,8 +90,7 @@ def test_a_fresh_image_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(runner.subprocess, "run", refuse)
 
-    class _It:
-        domain = "acme"
-        root = runner.Path(".")
+    root = runner.Path(".")
+    it = Integration(root=root, path=root / "custom_components" / "acme")
 
-    assert runner._ensure_image(_It()) == "acme-test"  # type: ignore[arg-type]
+    assert runner._ensure_image(it) == "acme-test"

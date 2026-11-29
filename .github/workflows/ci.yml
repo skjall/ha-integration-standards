@@ -35,8 +35,10 @@ jobs:
       - run: pip install -e . pytest
       - run: pytest -q
 
+  # A scaffold that does not pass its own gates would ship broken projects.
+  # Both kinds run the gates the way a real project does: through their own
+  # vendored copy, with nothing installed but PyYAML.
   scaffold:
-    # A scaffold that does not pass its own gates would ship broken projects.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -48,10 +50,34 @@ jobs:
         run: |
           ha-standards new /tmp/acme --domain acme_kettle --owner example \
             --name "Acme Kettle"
-      - name: It has to hold what it claims - through its own vendored copy,
-        # which is how a real project runs the gates: nothing installed.
+      - name: It has to hold what it claims
         working-directory: /tmp/acme
         run: |
           pip install pyyaml
-          python3 scripts/_ha_standards/run.py verify
-          python3 scripts/_ha_standards/run.py quality-scale
+          # Only what the scaffold can hold before the device is filled in:
+          # its own tests patch a client that the developer still writes.
+          for gate in verify release-config quality-scale; do
+            python3 scripts/_ha_standards/run.py "$gate"
+          done
+
+  scaffold-addon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - run: pip install -e .
+      - name: Create an add-on from the scaffold
+        run: |
+          ha-standards new /tmp/acme --slug acme_kettle --owner example \
+            --name "Acme Kettle"
+      - name: It has to hold what it claims, and build for every architecture
+        working-directory: /tmp/acme
+        run: |
+          pip install pyyaml
+          for gate in verify release-config tests coverage types build; do
+            python3 scripts/_ha_standards/run.py "$gate"
+          done

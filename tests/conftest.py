@@ -132,3 +132,43 @@ def project(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     return root
+
+
+ADDON_CONFIG = {
+    "name": "Acme Kettle",
+    "version": "0.1.0",
+    "slug": "acme_kettle",
+    "description": "Boils water on schedule.",
+    "url": "https://github.com/someone/home-assistant-acme-kettle",
+    "arch": ["aarch64", "amd64"],
+}
+
+ADDON_DOCKERFILE = """ARG BUILD_FROM=ghcr.io/home-assistant/base-python:3.14-alpine3.22
+FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
+RUN true
+
+FROM $BUILD_FROM
+COPY requirements.txt /tmp/
+RUN pip3 install -r /tmp/requirements.txt
+"""
+
+
+@pytest.fixture
+def addon(tmp_path: Path) -> Path:
+    """A minimal add-on repository: one add-on, its code under app/."""
+    root = tmp_path / "home-assistant-acme-kettle"
+    directory = root / "acme_kettle"
+    (directory / "app" / "acme_kettle").mkdir(parents=True)
+    (root / "repository.yaml").write_text(
+        "name: Acme\nurl: https://github.com/someone/home-assistant-acme-kettle\n",
+        encoding="utf-8",
+    )
+    (directory / "config.yaml").write_text(
+        yaml.safe_dump(ADDON_CONFIG), encoding="utf-8"
+    )
+    (directory / "Dockerfile").write_text(ADDON_DOCKERFILE, encoding="utf-8")
+    (directory / "requirements.txt").write_text("aiohttp==3.14.5\n", encoding="utf-8")
+    (directory / "app" / "acme_kettle" / "__init__.py").write_text(
+        '"""Acme Kettle."""\n', encoding="utf-8"
+    )
+    return root
