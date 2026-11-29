@@ -2,9 +2,10 @@
 
 SemVer puts MAJOR on "incompatible API changes" to the *public API* - for an
 integration that is its entities, their ids and attributes, its services and
-the config entry options; for a package under lib/ the API it exports. A
-raised floor for Home Assistant is none of those: it is a requirement of the
-platform underneath, and the specification has nothing to say about it.
+the config entry options; for an add-on its options, the ports and the
+folders it maps; for a package under lib/ the API it exports. A raised floor
+for Home Assistant is none of those: it is a requirement of the platform
+underneath, and the specification has nothing to say about it.
 
 release-please does not know that. A `BREAKING CHANGE:` footer below 1.0.0
 takes it straight to 1.0.0, which claims a stability the project never
@@ -22,16 +23,16 @@ import json
 import sys
 from pathlib import Path
 
-from ..discovery import Integration, NoIntegrationError, find_integration
+from ..discovery import NoProjectError, Project, find_project
 
 CONFIG = "release-please-config.json"
 OPTION = "bump-minor-pre-major"
 
 
-def _version(it: Integration) -> tuple[int, ...] | None:
-    """Read the version the integration ships, as release-please sees it."""
-    raw = it.manifest.get("version")
-    if not isinstance(raw, str):
+def _version(it: Project) -> tuple[int, ...] | None:
+    """Read the version the project ships, as release-please sees it."""
+    raw = it.version
+    if raw is None:
         return None
     try:
         return tuple(int(part) for part in raw.split("-")[0].split(".")[:3])
@@ -39,7 +40,7 @@ def _version(it: Integration) -> tuple[int, ...] | None:
         return None
 
 
-def problems(it: Integration) -> list[str]:
+def problems(it: Project) -> list[str]:
     """Everything wrong with how this repository will pick its next version."""
     config = it.root / CONFIG
     if not config.exists():
@@ -52,7 +53,7 @@ def problems(it: Integration) -> list[str]:
 
     version = _version(it)
     if version is None:
-        return ['manifest.json has no readable "version"']
+        return [f'{it.version_file} has no readable "version"']
 
     packages = content.get("packages")
     if not isinstance(packages, dict) or not packages:
@@ -86,8 +87,8 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(argv or sys.argv[1:])
     start = Path(argv[0]) if argv else Path.cwd()
     try:
-        it = find_integration(start)
-    except NoIntegrationError as err:
+        it = find_project(start)
+    except NoProjectError as err:
         print(f"  release config: {err}", file=sys.stderr)
         return 1
 

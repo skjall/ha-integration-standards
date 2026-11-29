@@ -1,8 +1,9 @@
+# {{#integration}}
 # Test environment. Home Assistant needs Python 3.14.2 from 2026.3 onwards,
 # which most systems do not have yet, so this image pins the exact version the
 # integration targets. The full Python image rather than -slim, because some
 # wheels are built from source and need the libc headers for that.
-FROM python:3.14
+FROM python:{{python}}
 
 COPY requirements-test.txt scripts/ha_test_requirements.py /tmp/setup/
 # Only the manifest, not the source: it is what declares the requirements, and
@@ -18,3 +19,19 @@ RUN pip install --no-cache-dir -r /tmp/setup/requirements-test.txt \
  && rm -rf /tmp/setup
 
 WORKDIR /app
+# {{/integration}}
+# {{#addon}}
+# Test environment. The add-on runs on the Python its base image carries -
+# {{python}}, read from the FROM in {{path}}/Dockerfile - so the tests run on
+# exactly that, whatever the workstation has. The full Python image rather
+# than -slim, because some wheels are built from source and need the libc
+# headers for that.
+FROM python:{{python}}
+{{requirements_copy}}
+# What only the tests need.
+COPY requirements-test.txt /tmp/setup/
+RUN pip install --no-cache-dir -r /tmp/setup/requirements-test.txt \
+ && rm -rf /tmp/setup
+
+WORKDIR /app
+# {{/addon}}

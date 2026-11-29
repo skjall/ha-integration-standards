@@ -11,6 +11,6 @@ __pycache__/
 reference/
 *.apk
 
-# Testartefakte - alles, was ein Lauf erzeugt, landet hier
+# Everything a test run produces lands here.
 .artefakte/
 .ruff_cache/

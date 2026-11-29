@@ -17,7 +17,7 @@
   },
   "packageRules": [
     {
-      "description": "The protocol package lives in this repository and release-please raises its pin in manifest.json together with the version in lib/. A Renovate PR for it would race that commit.",
+      "description": "The protocol package lives in this repository and release-please raises its pin together with the version in lib/. A Renovate PR for it would race that commit.",
       "matchPackageNames": [
         "{{lib_package}}"
       ],
@@ -52,7 +52,7 @@
       "groupName": "GitHub Actions"
     },
     {
-      "description": "Auto-merge low-risk updates once CI is green; no review request needed. CI runs the full test suite, mypy --strict and the quality-scale gate, so a green run is a real statement.",
+      "description": "Auto-merge low-risk updates once CI is green; no review request needed. CI runs the full test suite, mypy --strict and the gates under scripts/_ha_standards/, so a green run is a real statement.",
       "matchUpdateTypes": [
         "minor",
         "patch",

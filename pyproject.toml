@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "ha-integration-standards"
 version = "0.4.1"
-description = "Shared quality gates and scaffolding for custom Home Assistant integrations"
+description = "Shared quality gates and scaffolding for custom Home Assistant integrations and add-ons"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
 authors = [{ name = "Skjall" }]
-keywords = ["home-assistant", "quality-scale", "pre-commit"]
+keywords = ["home-assistant", "quality-scale", "pre-commit", "add-on"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -30,6 +30,7 @@ ha-coverage = "ha_integration_standards.checks.coverage:main"
 ha-commit-message = "ha_integration_standards.checks.commit_message:main"
 ha-tests = "ha_integration_standards.runner:tests"
 ha-types = "ha_integration_standards.runner:types"
+ha-build = "ha_integration_standards.runner:build"
 
 [tool.hatch.build.targets.wheel]
 # managed/ and scaffold/ live inside the package, so packages picks them up on

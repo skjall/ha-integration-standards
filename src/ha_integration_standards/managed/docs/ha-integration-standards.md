@@ -1,10 +1,10 @@
-# Home Assistant integration standards
+# Home Assistant {{noun}} standards
 
 <!-- Managed by ha-integration-standards. Do not edit: `ha-standards sync`
      rewrites this file. Project-specific guidance belongs in CLAUDE.md, which
      imports this one. -->
 
-The ground rules for developing this integration. Every one of them exists
+The ground rules for developing this {{noun}}. Every one of them exists
 because the obvious approach fails silently, so read the reason, not just the
 code it produces.
 
@@ -21,6 +21,7 @@ Only the chat reply to the user is German.
 The `commit-message` gate rejects a message that misses its type or reads as
 German.
 
+<!-- {{#integration}} -->
 ## The quality tier is held, not claimed
 
 `custom_components/{{domain}}/quality_scale.yaml` is a promise. The
@@ -188,19 +189,42 @@ with *"does not explicitly export attribute"*. The answer is not to reach into
 scatter `type: ignore`, which `strict` later reports as unused. It is to stop
 pointing that rule at a package this repository does not own.
 
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+## mypy is strict
+
+`mypy.ini` is a managed file, and both the hook and the workflow run
+`mypy --config-file mypy.ini {{code}}`. `strict` stays on for all of it: an
+add-on runs for weeks with nobody reading its log, and a `None` nobody
+expected is found either by the type checker or by a user.
+
+<!-- {{/addon}} -->
+<!-- {{#integration}} -->
 ## Tests run in Docker, against the targeted Home Assistant
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+## Tests run in Docker, on the add-on's Python
+<!-- {{/addon}} -->
 
 `python3 scripts/_ha_standards/run.py tests` builds `Dockerfile.test` and runs
 pytest inside it. This is not ceremony:
 
+<!-- {{#integration}} -->
 - Home Assistant needs **Python 3.14.2 from 2026.3 onwards**. Most systems do
   not have it, and testing on an older interpreter means testing an API that
   is not the one users run.
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+- The add-on runs on the Python its base image carries - **{{python}}**, read
+  from the `FROM` in `{{path}}/Dockerfile`. Testing on whatever the
+  workstation has means testing an interpreter users do not run.
+<!-- {{/addon}} -->
 - The source is mounted **read-only**, the container runs as the calling user
   and with `--network none`. A test run cannot leave anything in the working
   tree or reach the internet. Everything it produces lands in `.artefakte/`.
 
 **The image is rebuilt after a week, whether or not anything here changed.**
+<!-- {{#integration}} -->
 Nothing in it is pinned by hand - `pytest-homeassistant-custom-component`
 decides which Home Assistant comes in, and it follows the releases, betas
 included. So an image that is still on disk is not an image that still tests
@@ -216,24 +240,71 @@ will keep proposing bumps that must never be taken on their own.
 `scripts/ha_test_requirements.py` reads them out of the installed release
 instead, using the dependencies this integration's own manifest declares.
 
-Coverage: `pytest` fails below the overall floor, and the `coverage` gate adds
-the per-module floors a single number hides — a config flow at 88% still passes a
-95% average, and the Bronze rule asks for all of it. The floors live in
-`[tool.ha_standards.coverage]`.
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+The Python image behind a tag receives fixes without a new tag, so an image
+still on disk tests last week's environment. A rebuild costs minutes, and it
+says why it is rebuilding.
 
+**What the add-on needs is listed once: `{{path}}/requirements.txt`.** Its
+`Dockerfile` installs that file, and so do `Dockerfile.test` and the workflow;
+what only the tests need is in `requirements-test.txt`. A dependency written
+down a second time - in `pyproject.toml`, say - is one that drifts from what
+users get.
+
+<!-- {{/addon}} -->
+Coverage: the `coverage` gate holds the overall floor ({{overall_coverage}} % unless
+`overall_coverage` says otherwise) and the per-module floors a single number
+hides. The floors live in `[tool.ha_standards.coverage]`.
+<!-- {{#integration}} -->
+A config flow at 88% still passes a 95% average, and the Bronze rule asks for
+all of it, so that floor is there from the start.
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+An add-on starts with no per-module floor; one is worth adding for the module
+a failure there would hurt most.
+<!-- {{/addon}} -->
+
+<!-- {{#addon}} -->
+## The image builds for every architecture
+
+The Supervisor builds the add-on on the user's machine, from
+`{{path}}/Dockerfile`. An image that builds on the developer's amd64 and not
+on a Raspberry Pi fails where nobody is looking: at install time.
+`python3 scripts/_ha_standards/run.py build` builds it for every architecture
+`config.yaml` lists under `arch`, and the workflow does the same on every pull
+request. Alongside, `frenck/action-app-linter` holds `config.yaml` to what the
+Supervisor accepts.
+
+**The `Dockerfile` names its base image itself.** Since Supervisor 2026.04 no
+`BUILD_FROM` is passed in, and `build.yaml` is deprecated. So the base is a
+`FROM` line, or an `ARG BUILD_FROM=` default - and it has to be one image that
+exists for every architecture listed. A per-architecture image such as
+`amd64-base-python` in that place builds amd64 on every machine, and the
+build gate fails on the first architecture it does not fit.
+
+<!-- {{/addon}} -->
 ## Release
 
 Conventional Commits → release-please opens a release PR → merging it tags,
-writes `CHANGELOG.md` and raises the version in `manifest.json`.
+writes `CHANGELOG.md` and raises the version in `{{version_file}}`.
 
 ### What counts as breaking
 
 SemVer puts MAJOR on *"incompatible API changes"*, and the specification is
 explicit that the API is the one the project declares. Here that is:
 
+<!-- {{#integration}} -->
 - the entities, their ids, their attributes and their units;
 - the services, their fields and the options on the config entry;
 - for a package under `lib/`, the API it exports.
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+- the options in `config.yaml`, their names and what they mean;
+- the ports, the ingress page and the folders the add-on maps;
+- what it hands to others: entities it creates, files it writes to a shared
+  folder, topics it publishes.
+<!-- {{/addon}} -->
 
 A change is breaking when somebody using one of those, as documented, has to
 change something on their side for it to keep working.
@@ -268,11 +339,21 @@ Two traps:
   `GITHUB_TOKEN` deliberately do not trigger `on: push: tags`. Anything that
   must happen on release belongs in the *same* workflow, gated on
   `needs.release-please.outputs.releases_created`.
+<!-- {{#integration}} -->
 - **Versions that must move together belong in `extra-files`.** If the
   integration pins a library that lives in this repository, release-please
   raises the pin in `manifest.json` and the version in `lib/` in one commit.
   Renovate must be told to leave that package alone, or its PR races the
   release commit. The `quality-scale` gate fails when the two drift apart.
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+- **The version in `config.yaml` moves only through `extra-files`.** The
+  `simple` release type writes no file of its own, so
+  `release-please-config.json` names `{{version_file_path}}` with
+  `"type": "yaml"` and `"jsonpath": "$.version"`. Without it the release is
+  tagged, and the Supervisor never offers it, because the add-on still
+  reports the old version.
+<!-- {{/addon}} -->
 
 PyPI publishing uses **Trusted Publishing** — no token is stored anywhere; the
 trust is configured once on pypi.org for that workflow.
@@ -280,9 +361,15 @@ trust is configured once on pypi.org for that workflow.
 **That configuration is a step only the owner of the PyPI account can take,
 and nothing fails loudly while it is missing.** The first release tags,
 writes the changelog and creates the GitHub release; only the publishing job
+<!-- {{#integration}} -->
 fails, and the manifest now pins a package nobody can install. Home Assistant
 then cannot load the integration anywhere but on a machine the wheel was
 copied to by hand.
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+fails, and `requirements.txt` now pins a package nobody can install. The
+add-on image then fails to build on every machine.
+<!-- {{/addon}} -->
 
 So before the first release of a repository with a package under `lib/`, the
 account owner registers a *pending publisher* at
@@ -338,7 +425,7 @@ repository must not hang on undocumented behaviour. The push gate covers the
 gap: it lets a push through while the default branch does not exist on
 GitHub yet, and refuses every push after it until `protect` has run.
 
-The same run also sets up what every integration here needs around the
+The same run also sets up what every {{noun}} here needs around the
 checks:
 
 - the **ruleset** itself on the default branch: pull requests only, no
@@ -389,6 +476,7 @@ values in brackets (`test (3.13)`), and guessing that spelling wrongly is the
 exact failure the command exists to fix. A job that must be required and is a
 matrix has to be named by hand.
 
+<!-- {{#integration}} -->
 ## Bluetooth
 
 Applies to an integration that talks BLE; ignore it otherwise.
@@ -426,10 +514,14 @@ Applies to an integration that talks BLE; ignore it otherwise.
   is known and deliberately absent needs a comment saying so, or someone will
   helpfully add it back.
 
+<!-- {{/integration}} -->
 ## Before a commit
 
-`pre-commit` runs ruff, `mypy --strict`, the full suite in Docker, the quality
-gate, the coverage gate and the release-config gate. Install it once:
+`pre-commit` runs ruff, `mypy --strict`, the full suite in Docker,
+<!-- {{#integration}} -->
+the quality gate,
+<!-- {{/integration}} -->
+the coverage gate and the release-config gate. Install it once:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install pre-commit && .venv/bin/pre-commit install
@@ -452,12 +544,25 @@ ha-standards sync     # rewrites the gates and the files it manages
 git diff              # the rules that changed, before they are in force
 ```
 
-The same command updates this document, `Dockerfile.test`,
-`scripts/ha_test_requirements.py` and `.github/workflows/quality.yml`.
+The same command updates this document, `Dockerfile.test`, `mypy.ini`,
+<!-- {{#integration}} -->
+`scripts/ha_test_requirements.py`
+<!-- {{/integration}} -->
+and `.github/workflows/quality.yml`.
 
 ## Deploying to a real installation
 
+<!-- {{#integration}} -->
 `./deploy.sh` mirrors `custom_components/{{domain}}/` onto the Home Assistant
 host over SSH, using `SERVER` and `HA_CONFIG` from `.env` (template:
 `.env.example`). It is a development shortcut — users install through HACS.
 Home Assistant has to be restarted afterwards; do that only when asked.
+<!-- {{/integration}} -->
+<!-- {{#addon}} -->
+`./deploy.sh --install` copies `{{path}}/` into `/addons` on a test host and
+builds it there as a local add-on; `./deploy.sh` then copies the code into the
+running container and restarts it, in seconds. Both read `.env` (template:
+`.env.example`). It is a development shortcut - the next rebuild of the add-on
+replaces a quick deploy, and users install through the add-on store. Restart
+nothing on a real installation unless asked.
+<!-- {{/addon}} -->

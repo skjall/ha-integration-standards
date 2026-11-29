@@ -1,0 +1,2 @@
+# What the add-on imports at runtime, pinned. Its Dockerfile, the test image
+# and the workflow all install this file, so it is the only list there is.

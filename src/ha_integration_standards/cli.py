@@ -1,4 +1,4 @@
-"""ha-standards: adopt, sync, check, protect, and start a new integration."""
+"""ha-standards: adopt, sync, check, protect, and start a new project."""
 
 from __future__ import annotations
 
@@ -6,25 +6,35 @@ import argparse
 import contextlib
 import shutil
 import sys
+from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 
 from . import __version__, protect, sync
-from .discovery import Integration, NoIntegrationError, find_integration
+from .discovery import Addon, Integration, NoProjectError, Project, find_project
 
 
-def _integration(where: str | None) -> Integration:
+def _project(where: str | None) -> Project:
     try:
-        return find_integration(Path(where) if where else Path.cwd())
-    except NoIntegrationError as err:
+        return find_project(Path(where) if where else Path.cwd())
+    except NoProjectError as err:
         print(f"  {err}", file=sys.stderr)
+        raise SystemExit(1) from err
+
+
+def _rendering[T](step: str, action: Callable[[], T]) -> T:
+    """Run a step that renders the managed files, and say why it cannot."""
+    try:
+        return action()
+    except sync.UnknownPythonError as err:
+        print(f"  {step}: {err}", file=sys.stderr)
         raise SystemExit(1) from err
 
 
 def cmd_sync(args: argparse.Namespace) -> int:
     """Write the managed files as this release ships them."""
-    it = _integration(args.path)
-    changed = sync.write(it)
+    it = _project(args.path)
+    changed = _rendering("sync", lambda: sync.write(it))
     if changed:
         for path in changed:
             print(f"  updated  {path}")
@@ -37,16 +47,16 @@ def cmd_check(args: argparse.Namespace) -> int:
     """Fail when a managed file, or the repository itself, has drifted."""
     failed = False
 
-    # A repository without an integration has no managed files and still has
+    # A repository without a project has no managed files and still has
     # workflows and a default branch. This package checks itself that way.
     try:
-        it = find_integration(Path(args.path) if args.path else Path.cwd())
-    except NoIntegrationError:
+        it = find_project(Path(args.path) if args.path else Path.cwd())
+    except NoProjectError:
         root = _repository_root(args.path)
-        print("Managed files: none, this repository holds no integration.")
+        print("Managed files: none, this repository holds no integration or add-on.")
     else:
         root = it.root
-        problems = sync.drift(it)
+        problems = _rendering("check", lambda: sync.drift(it))
         if problems:
             failed = True
             print("Managed files have drifted from ha-integration-standards\n")
@@ -79,13 +89,13 @@ def cmd_check(args: argparse.Namespace) -> int:
 def _repository_root(where: str | None) -> Path:
     """Return the repository to protect.
 
-    Not an integration: what is required here is read out of the workflows,
-    and a repository that holds no integration has those too. This package
-    protects itself with the same command.
+    Not a project: what is required here is read out of the workflows, and a
+    repository that holds no integration or add-on has those too. This
+    package protects itself with the same command.
     """
     start = Path(where) if where else Path.cwd()
-    with contextlib.suppress(NoIntegrationError):
-        return find_integration(start).root
+    with contextlib.suppress(NoProjectError):
+        return find_project(start).root
     for candidate in (start, *start.parents):
         if (candidate / ".git").exists():
             return candidate
@@ -155,22 +165,26 @@ def _report_publisher(publisher: protect.Publisher) -> None:
 
 
 def cmd_adopt(args: argparse.Namespace) -> int:
-    """Wire an existing integration up to this package."""
-    it = _integration(args.path)
-    print(f"Adopting {it.domain} in {it.root}\n")
+    """Wire an existing integration or add-on up to this package."""
+    it = _project(args.path)
+    # Written first: every file is rendered before any is written, so a
+    # project the managed files cannot be made for is left exactly as it was,
+    # hooks included.
+    changed = _rendering("adopt", lambda: sync.write(it))
+    print(f"Adopting {it.identifier} in {it.root}\n")
     for label, result in (
         (".pre-commit-config.yaml", sync.ensure_precommit(it)),
         ("pyproject.toml", sync.ensure_settings(it)),
         ("CLAUDE.md", sync.ensure_claude_import(it)),
     ):
         print(f"  {label}: {result or 'already in place'}")
-    for path in sync.write(it):
+    for path in changed:
         print(f"  updated  {path}")
     print(
         "\nNothing else was touched. Run 'pre-commit install' again, so the\n"
-        "push gate is installed too, and the gates once to see where the "
-        "integration stands:\n"
-        "  ha-quality-scale && ha-tests && ha-coverage"
+        f"push gate is installed too, and the gates once to see where the "
+        f"{it.noun} stands:\n"
+        f"  {' && '.join(sync.first_run(it))}"
     )
     return 0
 
@@ -182,25 +196,27 @@ def cmd_new(args: argparse.Namespace) -> int:
         print(f"  {target} is not empty", file=sys.stderr)
         return 1
 
+    # The identifier's name says the kind: a domain is an integration's, a
+    # slug an add-on's.
+    kind = Addon.kind if args.slug else Integration.kind
+    identifier = args.slug or args.domain
     values = {
-        "domain": args.domain,
-        "name": args.name or args.domain.replace("_", " ").title(),
+        "domain": identifier,
+        "slug": identifier,
+        "name": args.name or identifier.replace("_", " ").title(),
         "owner": args.owner,
-        "repo": args.repo or f"home-assistant-{args.domain.replace('_', '-')}",
-        "class": "".join(part.title() for part in args.domain.split("_")),
+        "repo": args.repo or f"home-assistant-{identifier.replace('_', '-')}",
+        "class": "".join(part.title() for part in identifier.split("_")),
         "manufacturer": args.manufacturer or "",
-        "lib_package": args.lib or f"{args.domain.replace('_', '-')}-protocol",
-        "lib_module": (args.lib or f"{args.domain}_protocol").replace("-", "_"),
+        "lib_package": args.lib or f"{identifier.replace('_', '-')}-protocol",
+        "lib_module": (args.lib or f"{identifier}_protocol").replace("-", "_"),
     }
+    template = sync.Placeholders(kind=kind, values=values)
 
     scaffold = resources.files(__package__) / "scaffold"
-    with resources.as_file(scaffold) as source:
-        shutil.copytree(source, target, dirs_exist_ok=True)
-
-    def fill(text: str) -> str:
-        for key, value in values.items():
-            text = text.replace("{{" + key + "}}", value)
-        return text
+    for part in ("common", kind):
+        with resources.as_file(scaffold / part) as source:
+            shutil.copytree(source, target, dirs_exist_ok=True)
 
     # Contents first, then the paths, so a renamed directory is not walked twice.
     for path in sorted(target.rglob("*"), key=lambda p: len(p.parts), reverse=True):
@@ -208,14 +224,15 @@ def cmd_new(args: argparse.Namespace) -> int:
             # Binary files carry no placeholders.
             with contextlib.suppress(UnicodeDecodeError):
                 text = path.read_text(encoding="utf-8")
-                path.write_text(fill(text), encoding="utf-8")
-        filled = fill(path.name)
+                path.write_text(template.render(text), encoding="utf-8")
+        filled = template.render(path.name)
         if filled != path.name:
             path.rename(path.with_name(filled))
 
-    it = Integration(root=target, path=target / "custom_components" / args.domain)
+    it = find_project(target)
     sync.write(it)
     sync.ensure_precommit(it)
+    sync.ensure_settings(it)
     sync.ensure_claude_import(it)
     print(f"Created {target}\n")
     slug = f"{values['owner']}/{values['repo']}"
@@ -223,7 +240,7 @@ def cmd_new(args: argparse.Namespace) -> int:
     print("  git init -b main && git add -A")
     print("  python3 -m venv .venv && .venv/bin/pip install pre-commit")
     print("  .venv/bin/pre-commit install")
-    print('  git commit -m "feat: start the integration"')
+    print(f'  git commit -m "feat: start the {it.noun}"')
     print("Create the repository with the first push, and protect it straight away:")
     print(f"  gh repo create {slug} --public --source . --push")
     print("  ha-standards protect      # the push gate refuses every later push")
@@ -239,14 +256,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="ha-standards",
         description=(
-            "Shared quality gates for custom Home Assistant integrations. "
-            "The rules live here; the integration keeps its own code."
+            "Shared quality gates for custom Home Assistant integrations and "
+            "add-ons. The rules live here; the project keeps its own code."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    adopt = sub.add_parser("adopt", help="wire an existing integration up")
+    adopt = sub.add_parser("adopt", help="wire an existing integration or add-on up")
     adopt.add_argument("path", nargs="?", help="project directory (default: here)")
     adopt.set_defaults(func=cmd_adopt)
 
@@ -271,9 +288,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     guard.set_defaults(func=cmd_protect)
 
-    new = sub.add_parser("new", help="start a new integration from the scaffold")
+    new = sub.add_parser(
+        "new", help="start a new integration or add-on from the scaffold"
+    )
     new.add_argument("path", help="directory to create")
-    new.add_argument("--domain", required=True, help="e.g. acme_kettle")
+    identifier = new.add_mutually_exclusive_group(required=True)
+    identifier.add_argument(
+        "--domain", help="start an integration with this domain, e.g. acme_kettle"
+    )
+    identifier.add_argument(
+        "--slug", help="start an add-on with this slug, e.g. acme_kettle"
+    )
     new.add_argument("--owner", required=True, help="GitHub user or organisation")
     new.add_argument("--name", help='e.g. "Acme Kettle"')
     new.add_argument("--repo", help="repository name")

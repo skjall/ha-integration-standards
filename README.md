@@ -1,6 +1,6 @@
 # ha-integration-standards
 
-Shared quality gates for custom Home Assistant integrations.
+Shared quality gates for custom Home Assistant integrations and add-ons.
 
 An integration's quality tier is easy to claim and easy to lose: a rename, a
 new platform, one `icon="mdi:…"` too many, and `quality_scale.yaml` says
@@ -11,6 +11,14 @@ repository, improving a check once improves it everywhere.
 The checks know nothing about any particular integration. They find it in the
 repository they run against, read what it declares in `manifest.json`,
 `quality_scale.yaml`, `strings.json` and `icons.json`, and hold it to that.
+
+An add-on is held to every gate that is not about the quality scale: types,
+tests and coverage on the Python its base image carries, an honest release
+config, the protected default branch - and an image that builds for every
+architecture its `config.yaml` lists. It is recognised by a `repository.yaml`
+next to one `<slug>/config.yaml`; its version, its Python and its code
+(`<slug>/app/` when there is one) are read from there and from its
+`Dockerfile`, never configured.
 
 ## Why the gates are vendored
 
@@ -31,7 +39,7 @@ things:
 A fork's pull request runs exactly the same gates, with no token and no access
 to anything.
 
-## Use it in an existing integration
+## Use it in an existing integration or add-on
 
 ```bash
 pip install -e ~/Code/ha-integration-standards   # or from your own index
@@ -58,7 +66,7 @@ next commit. `ha-standards check` reports a managed file that has drifted,
 and a repository setting that was never made or no longer matches the
 workflows.
 
-## Start a new integration
+## Start a new integration or add-on
 
 ```bash
 ha-standards new ~/Code/home-assistant-acme-kettle \
@@ -67,6 +75,15 @@ ha-standards new ~/Code/home-assistant-acme-kettle \
 
 A scaffold that already holds the tier: typed config entry, coordinator, base
 entity, a platform, diagnostics, translations, tests, CI, release automation.
+
+```bash
+ha-standards new ~/Code/home-assistant-acme-kettle \
+  --slug acme_kettle --owner yourname --name "Acme Kettle"
+```
+
+`--slug` instead of `--domain` starts an add-on: `repository.yaml`, the
+add-on with its `config.yaml` and a multi-architecture `Dockerfile`, its code
+under `app/`, tests, CI, release automation and a test deploy.
 
 Create the repository on GitHub with the first push, and protect it straight
 away - a new repository has no protection at all until then:
@@ -97,11 +114,13 @@ python3 scripts/_ha_standards/run.py --help
 | Gate | What it holds |
 |---|---|
 | `verify` | the vendored copy is the one that was synced |
-| `quality-scale` | the code still does what `quality_scale.yaml` claims |
-| `coverage` | the per-module coverage floors the claimed tier requires |
+| `quality-scale` | the code still does what `quality_scale.yaml` claims (integration) |
+| `coverage` | the coverage floors, per module and overall |
+| `release-config` | a `BREAKING CHANGE` footer cannot claim 1.0.0 by itself |
 | `commit-message` | Conventional Commits, written in English |
-| `types` | `mypy --strict`, against the targeted Home Assistant |
+| `types` | `mypy --strict`, against the targeted Home Assistant or the add-on's Python |
 | `tests` | the suite, in Docker, on the interpreter the release needs |
+| `build` | the add-on image builds for every architecture it lists (add-on, CI and by hand) |
 | `settings` | GitHub takes no direct push to the default branch (on `git push`) |
 
 `ha-standards sync` also writes `.github/workflows/quality.yml`, which runs
