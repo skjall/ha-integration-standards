@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.2](https://github.com/skjall/ha-integration-standards/compare/v0.5.1...v0.5.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **release-config:** start the first release below 1.0.0 ([0b724a4](https://github.com/skjall/ha-integration-standards/commit/0b724a497c9150119e9beb35b5a3b7d0e59f95c2))
+* **release-config:** start the first release below 1.0.0 ([6111836](https://github.com/skjall/ha-integration-standards/commit/6111836013ed4094c6c1c8464d9fc9ff40a7a1e6))
+
 ## [0.5.1](https://github.com/skjall/ha-integration-standards/compare/v0.5.0...v0.5.1) (2026-11-29)
 
 

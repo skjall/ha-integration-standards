@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ha-integration-standards"
-version = "0.5.1"
+version = "0.5.2"
 description = "Shared quality gates and scaffolding for custom Home Assistant integrations and add-ons"
 readme = "README.md"
 requires-python = ">=3.12"
