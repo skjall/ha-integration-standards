@@ -12,6 +12,7 @@ from ha_integration_standards.discovery import find_integration
 
 CONFIG = {
     "release-type": "simple",
+    "initial-version": "0.1.0",
     "packages": {".": {"changelog-path": "CHANGELOG.md"}},
 }
 
@@ -111,3 +112,21 @@ def test_the_gate_reports_what_it_decided(
 
     assert release_config.main([str(project)]) == 0
     assert "below 1.0.0" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("initial", [None, "1.0.0"])
+def test_below_one_the_first_release_has_to_start_below_one(
+    project: Path, initial: str | None
+) -> None:
+    """Without an earlier release, the switch has nothing to bump from."""
+    config: dict = {
+        "release-type": "simple",
+        "bump-minor-pre-major": True,
+        "packages": {".": {}},
+    }
+    if initial is not None:
+        config["initial-version"] = initial
+    _setup(project, "0.0.0", config)
+
+    [problem] = _problems(project)
+    assert "initial-version" in problem

@@ -15,6 +15,10 @@ request asked for 1.0.0.
 
 So: below 1.0.0 the switch must be on. At or above 1.0.0 it does nothing and
 must be gone, because a dead switch reads like a live promise.
+
+The switch only bumps from a release that exists. The first release has none,
+and release-please then starts at its initial version, 1.0.0 unless told
+otherwise - so below 1.0.0 the initial version must be set below it as well.
 """
 
 from __future__ import annotations
@@ -27,12 +31,16 @@ from ..discovery import NoProjectError, Project, find_project
 
 CONFIG = "release-please-config.json"
 OPTION = "bump-minor-pre-major"
+INITIAL = "initial-version"
 
 
 def _version(it: Project) -> tuple[int, ...] | None:
     """Read the version the project ships, as release-please sees it."""
-    raw = it.version
-    if raw is None:
+    return _parse(it.version)
+
+
+def _parse(raw: object) -> tuple[int, ...] | None:
+    if not isinstance(raw, str):
         return None
     try:
         return tuple(int(part) for part in raw.split("-")[0].split(".")[:3])
@@ -73,7 +81,15 @@ def problems(it: Project) -> list[str]:
                 "Raising the Home Assistant floor is not a change to the public "
                 "API."
             )
-        elif version >= (1, 0, 0) and setting is True:
+        if version < (1, 0, 0):
+            initial = _parse(package.get(INITIAL, content.get(INITIAL)))
+            if initial is None or initial >= (1, 0, 0):
+                found.append(
+                    f'{CONFIG}: package "{name}" does not set "{INITIAL}" below '
+                    "1.0.0, so release-please, finding no earlier release, would "
+                    'make the first one 1.0.0. Set "initial-version": "0.1.0".'
+                )
+        if version >= (1, 0, 0) and setting is True:
             found.append(
                 f'{CONFIG}: package "{name}" still sets "{OPTION}": true, which '
                 "does nothing at or above 1.0.0. Remove it, so the file does not "
@@ -100,10 +116,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     version = _version(it)
-    where = "below" if version and version < (1, 0, 0) else "at or above"
+    below = bool(version and version < (1, 0, 0))
+    settings = f'"{OPTION}" and "{INITIAL}" are' if below else f'"{OPTION}" is'
     print(
-        f"Release config: {'.'.join(map(str, version or ()))} is {where} 1.0.0 "
-        f'and "{OPTION}" is set accordingly.'
+        f"Release config: {'.'.join(map(str, version or ()))} is "
+        f"{'below' if below else 'at or above'} 1.0.0 and {settings} set accordingly."
     )
     return 0
 
