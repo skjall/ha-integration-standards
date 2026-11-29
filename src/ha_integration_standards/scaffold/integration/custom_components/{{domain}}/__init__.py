@@ -27,7 +27,7 @@ async def async_setup_entry(
     # retries a ConfigEntryNotReady with backoff and tells the user why.
     try:
         client = await device.connect(host)
-    except TimeoutError as err:
+    except device.{{class}}Unreachable as err:
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="cannot_connect",
@@ -55,5 +55,8 @@ async def _async_options_updated(
 async def async_unload_entry(
     hass: HomeAssistant, entry: {{class}}ConfigEntry
 ) -> bool:
-    """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload a config entry, and let go of the device."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.client.close()
+    return unloaded

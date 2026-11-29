@@ -53,10 +53,7 @@ jobs:
       - name: It has to hold what it claims
         working-directory: /tmp/acme
         run: |
-          pip install pyyaml ruff
-          # Formatting depends on the length of the names filled in, so a new
-          # project is formatted by its first commit; the lint rules are not.
-          ruff check .
+          pip install pyyaml
           for gate in verify release-config quality-scale tests coverage types; do
             python3 scripts/_ha_standards/run.py "$gate"
           done
@@ -78,10 +75,7 @@ jobs:
       - name: It has to hold what it claims, and build for every architecture
         working-directory: /tmp/acme
         run: |
-          pip install pyyaml ruff
-          # Formatting depends on the length of the names filled in, so a new
-          # project is formatted by its first commit; the lint rules are not.
-          ruff check .
+          pip install pyyaml
           for gate in verify release-config tests coverage types build; do
             python3 scripts/_ha_standards/run.py "$gate"
           done

@@ -71,7 +71,8 @@ class {{class}}ConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_try_connect(self, host: str) -> str | None:
         """Return an error key from strings.json, or None when reachable."""
         try:
-            await device.connect(host)
-        except TimeoutError:
+            client = await device.connect(host)
+        except device.{{class}}Unreachable:
             return "cannot_connect"
+        await client.close()
         return None

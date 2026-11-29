@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import CONF_INTERVAL, DEFAULT_INTERVAL, DOMAIN
-from .device import {{class}}Client
+from .device import {{class}}Client, {{class}}Unreachable
 
 if TYPE_CHECKING:
     from . import {{class}}ConfigEntry
@@ -54,7 +54,7 @@ class {{class}}Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         try:
             return await self.client.read()
-        except TimeoutError as err:
+        except {{class}}Unreachable as err:
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="cannot_connect",
@@ -70,7 +70,7 @@ class {{class}}Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         try:
             await self.client.send(command)
-        except TimeoutError as err:
+        except {{class}}Unreachable as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="command_failed",

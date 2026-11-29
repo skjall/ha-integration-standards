@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER
@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.{{domain}}.const import DOMAIN
 
-from .conftest import HOST
+from .conftest import HOST, NEW_HOST, unreachable
 
 
 @pytest.mark.usefixtures("mock_device")
@@ -56,9 +56,7 @@ async def test_an_unreachable_device_is_reported_in_the_form(
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    with patch(
-        "custom_components.{{domain}}.device.connect", side_effect=TimeoutError
-    ):
+    with unreachable():
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_HOST: HOST}
         )
@@ -82,17 +80,15 @@ async def test_reconfigure_moves_the_entry_to_a_new_address(
     result = await mock_config_entry.start_reconfigure_flow(hass)
     assert result["type"] is FlowResultType.FORM
 
-    with patch(
-        "custom_components.{{domain}}.device.connect", side_effect=TimeoutError
-    ):
+    with unreachable():
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_HOST: "192.0.2.20"}
+            result["flow_id"], {CONF_HOST: NEW_HOST}
         )
     assert result["errors"] == {"base": "cannot_connect"}
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: "192.0.2.20"}
+        result["flow_id"], {CONF_HOST: NEW_HOST}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
-    assert mock_config_entry.data[CONF_HOST] == "192.0.2.20"
+    assert mock_config_entry.data[CONF_HOST] == NEW_HOST
