@@ -246,7 +246,9 @@ def test_adopt_changes_nothing_when_the_python_is_unknown(addon: Path) -> None:
 
 def test_release_config_reads_the_version_from_config_yaml(addon: Path) -> None:
     (addon / "release-please-config.json").write_text(
-        json.dumps({"packages": {".": {"release-type": "simple"}}})
+        json.dumps(
+            {"initial-version": "0.1.0", "packages": {".": {"release-type": "simple"}}}
+        )
     )
 
     [problem] = release_config.problems(find_project(addon))
@@ -257,7 +259,13 @@ def test_release_config_reads_the_version_from_config_yaml(addon: Path) -> None:
 
 def test_release_config_passes_an_honest_addon(addon: Path) -> None:
     (addon / "release-please-config.json").write_text(
-        json.dumps({"bump-minor-pre-major": True, "packages": {".": {}}})
+        json.dumps(
+            {
+                "bump-minor-pre-major": True,
+                "initial-version": "0.1.0",
+                "packages": {".": {}},
+            }
+        )
     )
 
     assert release_config.main([str(addon)]) == 0

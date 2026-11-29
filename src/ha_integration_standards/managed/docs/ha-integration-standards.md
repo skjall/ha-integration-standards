@@ -320,11 +320,14 @@ straight to 1.0.0, which claims a stability nobody declared. So
 `release-please-config.json` carries
 
 ```json
-"bump-minor-pre-major": true
+"bump-minor-pre-major": true,
+"initial-version": "0.1.0"
 ```
 
 which keeps a breaking change inside `0.x`, and the `release-config` gate
-fails the commit when it is missing. The changelog still gets its
+fails the commit when either is missing. The switch only bumps from a
+release that exists; the very first release has none, and without
+`initial-version` release-please starts it at 1.0.0. The changelog still gets its
 `⚠ BREAKING CHANGES` section; only the number stays honest.
 
 **Declaring 1.0 is a decision, and it is made by removing that line.** Above
