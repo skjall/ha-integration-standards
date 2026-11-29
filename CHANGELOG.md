@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.1](https://github.com/skjall/ha-integration-standards/compare/v0.5.0...v0.5.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **quality-scale:** hold hacs.json to the release probatio needs ([7a26193](https://github.com/skjall/ha-integration-standards/commit/7a26193f7e9eea0dfb283c6e55e168a60f67be09))
+* **scaffold:** give the device seam its own error and an end ([50b6231](https://github.com/skjall/ha-integration-standards/commit/50b623160cf8de9f244cf4e2710cb868fa2029f0))
+* **scaffold:** let a new integration pass its own tests ([cd6de65](https://github.com/skjall/ha-integration-standards/commit/cd6de65bf1555e1d7fb99c95b4e9735fe51da109))
+* **scaffold:** let a new integration pass its own tests ([c55356f](https://github.com/skjall/ha-integration-standards/commit/c55356f3363c6779040cd100e3d4badd37e16747))
+
 ## [0.5.0](https://github.com/skjall/ha-integration-standards/compare/v0.4.1...v0.5.0) (2026-11-29)
 
 
