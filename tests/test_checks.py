@@ -255,3 +255,20 @@ def test_hacs_below_the_release_that_serves_local_icons_fails(project: Path) -> 
         json.dumps({"homeassistant": "2025.12.0"}), encoding="utf-8"
     )
     assert run(project) == 1
+
+
+def test_probatio_with_a_floor_below_the_release_that_ships_it_fails(
+    project: Path,
+) -> None:
+    """Before 2026.9 probatio is not installed, so the import fails."""
+    flow = project / "custom_components" / "acme" / "config_flow.py"
+    flow.write_text('"""Flow."""\nimport probatio\nerrors = {}\n', encoding="utf-8")
+    (project / "hacs.json").write_text(
+        json.dumps({"homeassistant": "2026.5.0"}), encoding="utf-8"
+    )
+    assert run(project) == 1
+
+    (project / "hacs.json").write_text(
+        json.dumps({"homeassistant": "2026.9.0"}), encoding="utf-8"
+    )
+    assert run(project) == 0
