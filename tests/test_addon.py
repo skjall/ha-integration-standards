@@ -415,6 +415,17 @@ def test_new_starts_an_addon_that_holds_its_own_gates(tmp_path: Path) -> None:
     assert (target / "acme_kettle" / "app" / "acme_kettle" / "__main__.py").exists()
     assert not (target / "custom_components").exists()
     assert release_config.main([str(target)]) == 0
+    # Not ready to publish until it says what it does.
+    assert cli.main(["check", str(target)]) == 1
+    readme = target / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8").replace(
+            "A Home Assistant add-on.",
+            "Boils water from Home Assistant at the times you set, and tells you "
+            "when the kettle is empty before it would run dry.",
+        ),
+        encoding="utf-8",
+    )
     assert cli.main(["check", str(target)]) == 0
 
 
