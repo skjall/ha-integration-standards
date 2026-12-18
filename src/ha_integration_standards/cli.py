@@ -10,7 +10,7 @@ from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 
-from . import __version__, protect, sync
+from . import __version__, config, protect, sync
 from .checks import readme
 from .discovery import Addon, Integration, NoProjectError, Project, find_project
 
@@ -73,16 +73,27 @@ def cmd_check(args: argparse.Namespace) -> int:
                 f"Managed files: in step with ha-integration-standards {__version__}."
             )
 
+    # Every repository, this one included: the README is what strangers read.
+    addon_docs = None
+    installation = "Installation"
     if project is not None:
-        addon_docs = project.path / "DOCS.md" if project.kind == "addon" else None
-        readme_problems = readme.problems(root, addon_docs=addon_docs)
-        if readme_problems:
-            failed = True
-            print("\nREADME.md is not ready to be read by someone using it\n")
-            for reason in readme_problems:
-                print(f"  FAIL  {reason}")
-        else:
-            print("README.md: says what it does today and how to install it.")
+        if project.kind == "addon":
+            addon_docs = project.path / "DOCS.md"
+        heading = config.load(project).section_for("docs-installation-instructions")
+        installation = heading or installation
+    readme_problems = readme.problems(
+        root, installation=installation, addon_docs=addon_docs
+    )
+    if readme_problems:
+        failed = True
+        print("\nREADME.md is not ready for strangers to read\n")
+        for reason in readme_problems:
+            print(f"  FAIL  {reason}")
+    else:
+        print(
+            f"README.md: an introduction, a section '{installation}', "
+            "no placeholders, no internal notes."
+        )
 
     if sync.claude_tracked(root):
         failed = True

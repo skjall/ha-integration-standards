@@ -39,10 +39,15 @@ things:
 A fork's pull request runs exactly the same gates, with no token and no access
 to anything.
 
+## Installation
+
+```bash
+pip install git+https://github.com/skjall/ha-integration-standards
+```
+
 ## Use it in an existing integration or add-on
 
 ```bash
-pip install -e ~/Code/ha-integration-standards   # or from your own index
 ha-standards adopt
 ```
 

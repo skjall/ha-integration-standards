@@ -11,25 +11,39 @@ import re
 from pathlib import Path
 
 # Words that only make sense before something exists, or while it is half done.
+# Only phrases that mean nothing else: "todo" alone is also a Home Assistant
+# platform, and a line starting "Status:" can describe a real state.
 PLACEHOLDERS = re.compile(
-    r"not built yet|not implemented yet|coming soon|work in progress|"
-    r"\bwip\b|\btodo\b|\btbd\b|\bfixme\b|lorem ipsum|^\s*status\s*:",
-    re.IGNORECASE | re.MULTILINE,
+    r"(?i:not built yet|not implemented yet|coming soon|work in progress|"
+    r"lorem ipsum|^\s*status\s*:\s*(?:not|planned|draft|wip)\b)|"
+    r"\b(?:TODO|TBD|FIXME|WIP)\b",
+    re.MULTILINE,
 )
 # Design notes and plans are for whoever builds it, not for whoever uses it.
 INTERNAL_DOCS = re.compile(
     r"\]\((?:\./)?docs/(?:abstract|plan|design|notes)[^)]*\)", re.I
 )
-INSTALLATION = re.compile(r"^#{2,4}\s*install", re.IGNORECASE | re.MULTILINE)
 # Below this, the text under the title cannot say what the project does.
 MIN_INTRO_WORDS = 15
 
 
-def problems(root: Path, *, addon_docs: Path | None = None) -> list[str]:
+def has_heading(text: str, heading: str) -> bool:
+    """Return whether the README has a section with exactly this heading."""
+    pattern = rf"^#{{1,4}}\s*{re.escape(heading)}\s*$"
+    return re.search(pattern, text, re.MULTILINE | re.IGNORECASE) is not None
+
+
+def problems(
+    root: Path,
+    *,
+    installation: str = "Installation",
+    addon_docs: Path | None = None,
+) -> list[str]:
     """Return what is wrong with the README in root; empty when nothing is.
 
-    addon_docs is the add-on's DOCS.md, which the README has to point to: the
-    add-on store shows that one, GitHub shows the README.
+    installation is the heading of the installation section, as the project's
+    settings name it. addon_docs is the add-on's DOCS.md, which the README has
+    to point to: the add-on store shows that one, GitHub shows the README.
     """
     path = root / "README.md"
     if not path.exists():
@@ -55,8 +69,8 @@ def problems(root: Path, *, addon_docs: Path | None = None) -> list[str]:
             f"README.md points to an internal note instead of describing: "
             f"{match.group(0)}"
         )
-    if not INSTALLATION.search(text):
-        found.append("README.md has no section on installing it")
+    if not has_heading(text, installation):
+        found.append(f"README.md has no section '{installation}'")
     if addon_docs is not None:
         relative = addon_docs.relative_to(root).as_posix()
         if relative not in text:

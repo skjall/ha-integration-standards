@@ -46,7 +46,9 @@ def test_a_title_with_nothing_under_it_fails(tmp_path: Path) -> None:
 
 def test_no_installation_section_fails(tmp_path: Path) -> None:
     text = GOOD.split("## Installation")[0]
-    assert any("installing" in f for f in readme.problems(write(tmp_path, text)))
+    assert any(
+        "section 'Installation'" in f for f in readme.problems(write(tmp_path, text))
+    )
 
 
 def test_an_addon_readme_points_to_its_docs(tmp_path: Path) -> None:
@@ -60,3 +62,13 @@ def test_an_addon_readme_points_to_its_docs(tmp_path: Path) -> None:
         GOOD + "\nEverything in detail: [door_bell/DOCS.md](door_bell/DOCS.md).\n",
     )
     assert readme.problems(root, addon_docs=docs) == []
+
+
+def test_a_real_todo_platform_is_not_a_placeholder(tmp_path: Path) -> None:
+    text = GOOD + "\nEach list becomes a todo entity.\n\nStatus: running.\n"
+    assert readme.problems(write(tmp_path, text)) == []
+
+
+def test_a_renamed_installation_heading_is_honoured(tmp_path: Path) -> None:
+    text = GOOD.replace("## Installation", "## Getting it")
+    assert readme.problems(write(tmp_path, text), installation="Getting it") == []

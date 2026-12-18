@@ -21,15 +21,14 @@ Only the chat reply to the user is German.
 The `commit-message` gate rejects a message that misses its type or reads as
 German.
 
-## Before every push: how does the owner look?
+## Before every push: how does this reflect on the maintainer?
 
-Everything pushed here is public, under the owner's name. Before a commit is
-pushed, a PR opened or a release cut, ask one question: **how does the owner
-stand there when this is read?** A README that says "not built yet" about a
-released {{noun}}, a link to an internal note, a half-finished sentence, a
-real name or address from someone's own installation, a broken badge - each
-is read by strangers as the owner's work. If the answer is anything but
-"well", fix it before pushing, not after.
+Everything pushed here is public, under the maintainer's name. Before you push
+a commit, open a pull request or cut a release, read it as a stranger would. A
+README that says "not built yet" about a released {{noun}}, a link to an
+internal note, a half-finished sentence, a real name or address from your own
+installation, a broken badge: each is taken as the maintainer's work. Fix it
+before it is pushed, not after.
 
 ## README
 
@@ -40,7 +39,7 @@ builds it. It describes what is released today, never a plan.
   Not how it is built, not a status line.
 - **How to install it**, in a section of its own.
 - **No placeholders and no status lines**: "not built yet", "coming soon",
-  "TODO", "Status: ...". Something unfinished is not mentioned at all.
+  "TODO", "Status: not ...". Leave out anything that is not finished.
 - **No pointers to internal notes** (`docs/abstract.md`, plans, designs) in
   place of a description. Design notes are for contributors; CONTRIBUTING.md
   links them.
@@ -52,7 +51,8 @@ builds it. It describes what is released today, never a plan.
   lags behind is wrong, and nobody notices until a user does.
 
 `ha-standards check` fails on a README without an introduction, without an
-installation section, with a placeholder or with a link to an internal note.
+installation section, with a placeholder or with a link to an internal note,
+and on any tracked `CLAUDE.md`.
 
 <!-- {{#integration}} -->
 ## The quality tier is held, not claimed
