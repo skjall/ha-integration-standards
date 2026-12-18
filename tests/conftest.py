@@ -76,6 +76,17 @@ async def send(self):
 '''
 
 
+README = """# Acme
+
+Turns the kettle on from Home Assistant, reports its water temperature every
+few seconds and switches it off again once the water has boiled.
+
+## Installation
+
+Through HACS, as a custom repository.
+"""
+
+
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     """A minimal integration that holds every rule it claims."""
@@ -131,6 +142,7 @@ def project(tmp_path: Path) -> Path:
         ),
         encoding="utf-8",
     )
+    (root / "README.md").write_text(README, encoding="utf-8")
     return root
 
 
@@ -170,5 +182,9 @@ def addon(tmp_path: Path) -> Path:
     (directory / "requirements.txt").write_text("aiohttp==3.14.5\n", encoding="utf-8")
     (directory / "app" / "acme_kettle" / "__init__.py").write_text(
         '"""Acme Kettle."""\n', encoding="utf-8"
+    )
+    (root / "README.md").write_text(
+        README + "\nIn detail: [acme_kettle/DOCS.md](acme_kettle/DOCS.md).\n",
+        encoding="utf-8",
     )
     return root

@@ -2,7 +2,11 @@
 
 A Home Assistant add-on.
 
-<!-- What it does and for whom, in two sentences. -->
+<!-- What it does and for whom, in two sentences. `ha-standards check` fails
+     until this is written. -->
+
+Everything in detail, as the add-on store shows it:
+[{{slug}}/DOCS.md]({{slug}}/DOCS.md).
 
 ## Installation
 

@@ -263,3 +263,21 @@ def test_a_new_integration_is_protected_straight_after_its_first_push(
     config = yaml.safe_load((target / ".pre-commit-config.yaml").read_text())
     assert "pre-push" in config["default_install_hook_types"]
     assert "ha-settings" in _hooks(target)
+
+
+def test_claude_md_is_added_to_gitignore_once(tmp_path: Path) -> None:
+    from ha_integration_standards import sync as _sync
+
+    (tmp_path / ".gitignore").write_text("__pycache__/")
+    assert _sync.ensure_claude_ignored(tmp_path) == "added to .gitignore"
+    assert _sync.ensure_claude_ignored(tmp_path) is None
+    lines = (tmp_path / ".gitignore").read_text().splitlines()
+    assert lines[0] == "__pycache__/"
+    assert lines.count("CLAUDE.md") == 1
+
+
+def test_gitignore_is_created_when_there_is_none(tmp_path: Path) -> None:
+    from ha_integration_standards import sync as _sync
+
+    assert _sync.ensure_claude_ignored(tmp_path) == "added to .gitignore"
+    assert "CLAUDE.md" in (tmp_path / ".gitignore").read_text().splitlines()

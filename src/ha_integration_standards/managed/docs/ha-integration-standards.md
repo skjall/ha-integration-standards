@@ -2,7 +2,7 @@
 
 <!-- Managed by ha-integration-standards. Do not edit: `ha-standards sync`
      rewrites this file. Project-specific guidance belongs in CLAUDE.md, which
-     imports this one. -->
+     imports this one and stays out of git. -->
 
 The ground rules for developing this {{noun}}. Every one of them exists
 because the obvious approach fails silently, so read the reason, not just the
@@ -20,6 +20,39 @@ Only the chat reply to the user is German.
 
 The `commit-message` gate rejects a message that misses its type or reads as
 German.
+
+## Before every push: how does the owner look?
+
+Everything pushed here is public, under the owner's name. Before a commit is
+pushed, a PR opened or a release cut, ask one question: **how does the owner
+stand there when this is read?** A README that says "not built yet" about a
+released {{noun}}, a link to an internal note, a half-finished sentence, a
+real name or address from someone's own installation, a broken badge - each
+is read by strangers as the owner's work. If the answer is anything but
+"well", fix it before pushing, not after.
+
+## README
+
+The README is for the person who might use the {{noun}}, not for whoever
+builds it. It describes what is released today, never a plan.
+
+- **Under the title, in plain words: what it does for the person using it.**
+  Not how it is built, not a status line.
+- **How to install it**, in a section of its own.
+- **No placeholders and no status lines**: "not built yet", "coming soon",
+  "TODO", "Status: ...". Something unfinished is not mentioned at all.
+- **No pointers to internal notes** (`docs/abstract.md`, plans, designs) in
+  place of a description. Design notes are for contributors; CONTRIBUTING.md
+  links them.
+<!-- {{#addon}} -->
+- **It points to DOCS.md**, the page the add-on store shows; the README is
+  the short version of it for GitHub.
+<!-- {{/addon}} -->
+- **It changes in the same PR as the behaviour it describes.** A README that
+  lags behind is wrong, and nobody notices until a user does.
+
+`ha-standards check` fails on a README without an introduction, without an
+installation section, with a placeholder or with a link to an internal note.
 
 <!-- {{#integration}} -->
 ## The quality tier is held, not claimed

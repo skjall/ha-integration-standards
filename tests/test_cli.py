@@ -44,3 +44,35 @@ def test_check_passes_where_github_cannot_be_asked(
 
     assert cli.main(["check"]) == 0
     assert "GitHub could not be asked" in capsys.readouterr().out
+
+
+def _git(root: Path, *args: str) -> None:
+    import subprocess
+
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
+def test_check_fails_while_git_tracks_claude_md(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CLAUDE.md guides the assistant locally; a repository must not carry it."""
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "CLAUDE.md").write_text("# local\n")
+    _git(tmp_path, "add", "CLAUDE.md")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(protect, "audit", lambda *a, **k: None)
+
+    assert cli.main(["check"]) == 1
+    assert "CLAUDE.md is in the repository" in capsys.readouterr().out
+
+
+def test_an_untracked_claude_md_is_fine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "CLAUDE.md").write_text("# local\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(protect, "audit", lambda *a, **k: None)
+
+    assert cli.main(["check"]) == 0
+    assert "CLAUDE.md: not in the repository." in capsys.readouterr().out

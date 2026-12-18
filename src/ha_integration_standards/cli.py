@@ -11,6 +11,7 @@ from importlib import resources
 from pathlib import Path
 
 from . import __version__, protect, sync
+from .checks import readme
 from .discovery import Addon, Integration, NoProjectError, Project, find_project
 
 
@@ -35,6 +36,8 @@ def cmd_sync(args: argparse.Namespace) -> int:
     """Write the managed files as this release ships them."""
     it = _project(args.path)
     changed = _rendering("sync", lambda: sync.write(it))
+    if sync.ensure_claude_ignored(it.root):
+        changed.append(".gitignore")
     if changed:
         for path in changed:
             print(f"  updated  {path}")
@@ -49,12 +52,14 @@ def cmd_check(args: argparse.Namespace) -> int:
 
     # A repository without a project has no managed files and still has
     # workflows and a default branch. This package checks itself that way.
+    project = None
     try:
         it = find_project(Path(args.path) if args.path else Path.cwd())
     except NoProjectError:
         root = _repository_root(args.path)
         print("Managed files: none, this repository holds no integration or add-on.")
     else:
+        project = it
         root = it.root
         problems = _rendering("check", lambda: sync.drift(it))
         if problems:
@@ -67,6 +72,28 @@ def cmd_check(args: argparse.Namespace) -> int:
             print(
                 f"Managed files: in step with ha-integration-standards {__version__}."
             )
+
+    if project is not None:
+        addon_docs = project.path / "DOCS.md" if project.kind == "addon" else None
+        readme_problems = readme.problems(root, addon_docs=addon_docs)
+        if readme_problems:
+            failed = True
+            print("\nREADME.md is not ready to be read by someone using it\n")
+            for reason in readme_problems:
+                print(f"  FAIL  {reason}")
+        else:
+            print("README.md: says what it does today and how to install it.")
+
+    if sync.claude_tracked(root):
+        failed = True
+        print(
+            "\n  FAIL  CLAUDE.md is in the repository. It stays local: "
+            "'git rm --cached CLAUDE.md', 'ha-standards sync' for .gitignore,\n"
+            "        and take it out of the history before the repository is "
+            "published.\n"
+        )
+    else:
+        print("CLAUDE.md: not in the repository.")
 
     settings = protect.audit(root, args.repo)
     if settings is None:
@@ -176,6 +203,7 @@ def cmd_adopt(args: argparse.Namespace) -> int:
         (".pre-commit-config.yaml", sync.ensure_precommit(it)),
         ("pyproject.toml", sync.ensure_settings(it)),
         ("CLAUDE.md", sync.ensure_claude_import(it)),
+        (".gitignore", sync.ensure_claude_ignored(it.root)),
     ):
         print(f"  {label}: {result or 'already in place'}")
     for path in changed:
@@ -234,6 +262,7 @@ def cmd_new(args: argparse.Namespace) -> int:
     sync.ensure_precommit(it)
     sync.ensure_settings(it)
     sync.ensure_claude_import(it)
+    sync.ensure_claude_ignored(it.root)
     print(f"Created {target}\n")
     slug = f"{values['owner']}/{values['repo']}"
     print("Next:")
