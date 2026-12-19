@@ -72,3 +72,18 @@ def test_a_real_todo_platform_is_not_a_placeholder(tmp_path: Path) -> None:
 def test_a_renamed_installation_heading_is_honoured(tmp_path: Path) -> None:
     text = GOOD.replace("## Installation", "## Getting it")
     assert readme.problems(write(tmp_path, text), installation="Getting it") == []
+
+
+def test_the_quality_scale_finds_a_readme_section(tmp_path: Path) -> None:
+    """The docs-* rules and the README check share one heading rule."""
+    from ha_integration_standards import config
+    from ha_integration_standards.checks import quality_scale
+
+    report = quality_scale.Report()
+    check = quality_scale.readme_section("docs-installation-instructions")
+    check(
+        type("It", (), {"root": write(tmp_path, GOOD)})(),
+        config.Settings(),
+        report,
+    )
+    assert not report.failures
