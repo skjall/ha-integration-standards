@@ -393,6 +393,41 @@ def _with_hook_types(text: str) -> str:
     return text[: match.start()] + line + text[match.end() :]
 
 
+CLAUDE_FILE = "CLAUDE.md"
+
+
+def ensure_claude_ignored(root: Path) -> str | None:
+    """Keep CLAUDE.md out of git.
+
+    It guides the assistant working on this machine; it is not part of the
+    project, and a public repository should not publish it.
+    """
+    path = root / ".gitignore"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    entries = {line.strip() for line in text.splitlines()}
+    if CLAUDE_FILE in entries or f"/{CLAUDE_FILE}" in entries:
+        return None
+    if text and not text.endswith("\n"):
+        text += "\n"
+    separator = "\n" if text else ""
+    path.write_text(
+        f"{text}{separator}# Guidance for the assistant stays local.\n{CLAUDE_FILE}\n",
+        encoding="utf-8",
+    )
+    return "added to .gitignore"
+
+
+def claude_tracked(root: Path) -> bool:
+    """Return whether git tracks CLAUDE.md in this repository."""
+    result = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", CLAUDE_FILE],
+        cwd=root,
+        capture_output=True,
+        check=False,
+    )
+    return result.returncode == 0
+
+
 def ensure_claude_import(it: Project) -> str | None:
     """Make sure CLAUDE.md pulls in the managed standards document."""
     path = it.root / "CLAUDE.md"

@@ -10,7 +10,8 @@ from collections.abc import Callable
 from importlib import resources
 from pathlib import Path
 
-from . import __version__, protect, sync
+from . import __version__, config, protect, sync
+from .checks import readme
 from .discovery import Addon, Integration, NoProjectError, Project, find_project
 
 
@@ -35,6 +36,8 @@ def cmd_sync(args: argparse.Namespace) -> int:
     """Write the managed files as this release ships them."""
     it = _project(args.path)
     changed = _rendering("sync", lambda: sync.write(it))
+    if sync.ensure_claude_ignored(it.root):
+        changed.append(".gitignore")
     if changed:
         for path in changed:
             print(f"  updated  {path}")
@@ -49,12 +52,14 @@ def cmd_check(args: argparse.Namespace) -> int:
 
     # A repository without a project has no managed files and still has
     # workflows and a default branch. This package checks itself that way.
+    project = None
     try:
         it = find_project(Path(args.path) if args.path else Path.cwd())
     except NoProjectError:
         root = _repository_root(args.path)
         print("Managed files: none, this repository holds no integration or add-on.")
     else:
+        project = it
         root = it.root
         problems = _rendering("check", lambda: sync.drift(it))
         if problems:
@@ -67,6 +72,39 @@ def cmd_check(args: argparse.Namespace) -> int:
             print(
                 f"Managed files: in step with ha-integration-standards {__version__}."
             )
+
+    # Every repository, this one included: the README is what strangers read.
+    addon_docs = None
+    installation = "Installation"
+    if project is not None:
+        if project.kind == "addon":
+            addon_docs = project.path / "DOCS.md"
+        heading = config.load(project).section_for("docs-installation-instructions")
+        installation = heading or installation
+    readme_problems = readme.problems(
+        root, installation=installation, addon_docs=addon_docs
+    )
+    if readme_problems:
+        failed = True
+        print("\nREADME.md is not ready for strangers to read\n")
+        for reason in readme_problems:
+            print(f"  FAIL  {reason}")
+    else:
+        print(
+            f"README.md: an introduction, a section '{installation}', "
+            "no placeholders, no internal notes."
+        )
+
+    if sync.claude_tracked(root):
+        failed = True
+        print(
+            "\n  FAIL  CLAUDE.md is in the repository. It stays local: "
+            "'git rm --cached CLAUDE.md', 'ha-standards sync' for .gitignore,\n"
+            "        and take it out of the history before the repository is "
+            "published.\n"
+        )
+    else:
+        print("CLAUDE.md: not in the repository.")
 
     settings = protect.audit(root, args.repo)
     if settings is None:
@@ -176,6 +214,7 @@ def cmd_adopt(args: argparse.Namespace) -> int:
         (".pre-commit-config.yaml", sync.ensure_precommit(it)),
         ("pyproject.toml", sync.ensure_settings(it)),
         ("CLAUDE.md", sync.ensure_claude_import(it)),
+        (".gitignore", sync.ensure_claude_ignored(it.root)),
     ):
         print(f"  {label}: {result or 'already in place'}")
     for path in changed:
@@ -234,6 +273,7 @@ def cmd_new(args: argparse.Namespace) -> int:
     sync.ensure_precommit(it)
     sync.ensure_settings(it)
     sync.ensure_claude_import(it)
+    sync.ensure_claude_ignored(it.root)
     print(f"Created {target}\n")
     slug = f"{values['owner']}/{values['repo']}"
     print("Next:")

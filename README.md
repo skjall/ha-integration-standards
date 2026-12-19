@@ -39,18 +39,32 @@ things:
 A fork's pull request runs exactly the same gates, with no token and no access
 to anything.
 
+## Installation
+
+```bash
+pip install git+https://github.com/skjall/ha-integration-standards
+```
+
 ## Use it in an existing integration or add-on
 
 ```bash
-pip install -e ~/Code/ha-integration-standards   # or from your own index
 ha-standards adopt
 ```
 
 `adopt` writes the gates, adds the hooks to `.pre-commit-config.yaml`, leaves
 a commented `[tool.ha_standards]` block in `pyproject.toml`, makes `CLAUDE.md`
-import the standards document, and writes the managed CI workflow. It touches
-nothing else — your integration's code, tests, README and `quality_scale.yaml`
-stay yours.
+import the standards document, keeps `CLAUDE.md` out of git through
+`.gitignore`, and writes the managed CI workflow. It touches nothing else —
+your integration's code, tests, README and `quality_scale.yaml` stay yours.
+
+`ha-standards check` also looks at what a stranger sees first:
+
+- **The README** has to say under its title what the project does for the
+  person using it, and how to install it. A status line, a placeholder or a
+  link to an internal design note in place of a description fails. An add-on's
+  README points to its `DOCS.md`.
+- **`CLAUDE.md`** must not be tracked. It guides the assistant on your
+  machine and is not part of what you publish.
 
 ## Take a newer version
 

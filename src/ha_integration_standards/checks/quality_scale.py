@@ -18,6 +18,7 @@ from pathlib import Path
 from .. import config
 from ..discovery import Integration, NoProjectError, find_integration
 from . import brand_image
+from .readme import has_heading
 
 
 class Report:
@@ -479,10 +480,7 @@ def readme_section(rule: str) -> Check:
             if not re.search(r"^#\s+\S", text, re.M):
                 report.fail(rule, "README.md has no title")
             return
-        pattern = re.compile(
-            rf"^#{{1,4}}\s*{re.escape(wanted)}\s*$", re.M | re.IGNORECASE
-        )
-        if not pattern.search(text):
+        if not has_heading(text, wanted):
             report.fail(rule, f"README.md has no section '{wanted}'")
 
     return check
