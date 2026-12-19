@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/skjall/ha-integration-standards/compare/v0.5.2...v0.6.0) (2026-12-19)
+
+
+### Features
+
+* check the README a stranger reads first and keep CLAUDE.md out of git ([806cd86](https://github.com/skjall/ha-integration-standards/commit/806cd86baddb4484371a175db63405a825f44666))
+* check the README a stranger reads first and keep CLAUDE.md out of git ([6c02926](https://github.com/skjall/ha-integration-standards/commit/6c02926b7522f075d9e6e9e6511554da03c89629))
+
+
+### Bug Fixes
+
+* a local variable hid the README module in the quality scale ([7cc5cc3](https://github.com/skjall/ha-integration-standards/commit/7cc5cc3c006f93b500365bd9cdc0325f89c2af45))
+* one README heading rule, narrower placeholders, every repository checked ([0d51a4d](https://github.com/skjall/ha-integration-standards/commit/0d51a4d28ad4f783366eb00aca016e80338c84bd))
+
 ## [0.5.2](https://github.com/skjall/ha-integration-standards/compare/v0.5.1...v0.5.2) (2026-11-29)
 
 
