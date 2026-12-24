@@ -15,6 +15,15 @@ maintained by hand:
   never be taken on their own. Reading them out of the installed release
   removes both problems: they are always exactly right, and there is nothing
   left to pin.
+
+And one correction, from a file that exists as well: Home Assistant's own
+`package_constraints.txt`. A dependency of Home Assistant may pull in a library
+without a pin - home-assistant-bluetooth pulls in habluetooth - and pip then
+takes the newest, not the one the release ships. 2026.10 pins habluetooth
+7.1.2; pip took 10.0.1, which lacks a function the test plugin patches, and
+every test errored before it ran. So each exact pin of the release that an
+installed library does not meet is printed too, and the install that follows
+puts back what Home Assistant ships.
 """
 
 from __future__ import annotations
@@ -24,6 +33,7 @@ import re
 import site
 import sys
 import tomllib
+from importlib import metadata
 from pathlib import Path
 
 
@@ -102,6 +112,30 @@ def _components(manifest: dict) -> list[str]:
     return sorted(set(wanted))
 
 
+def _held_back(constraints: Path) -> list[str]:
+    """Return Home Assistant's exact pins that an installed library misses.
+
+    Only exact pins (`name==version`) of what is installed: a range leaves the
+    choice open, and a library that is not installed is no one's business.
+    """
+    if not constraints.is_file():
+        return []
+    missed = []
+    for raw in constraints.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        pin = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;,]+)", line)
+        if pin is None:
+            continue
+        name, version = pin.groups()
+        try:
+            installed = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            continue
+        if installed != version:
+            missed.append(f"{name}=={version}")
+    return missed
+
+
 def main() -> int:
     """Print one requirement per line."""
     manifest = _manifest()
@@ -127,6 +161,10 @@ def main() -> int:
             continue
         for requirement in json.loads(component.read_text()).get("requirements", []):
             print(requirement)
+
+    # What Home Assistant ships, where pip took something else.
+    for pin in _held_back(components.parent / "package_constraints.txt"):
+        print(pin)
     return 0
 
 

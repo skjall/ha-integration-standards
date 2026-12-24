@@ -273,6 +273,15 @@ will keep proposing bumps that must never be taken on their own.
 `scripts/ha_test_requirements.py` reads them out of the installed release
 instead, using the dependencies this integration's own manifest declares.
 
+**pip does not install what Home Assistant ships, only what it asks for.** A
+dependency of Home Assistant may name a library without a version, and pip
+takes the newest: home-assistant-bluetooth pulls in habluetooth, 2026.10 pins
+habluetooth 7.1.2 in its `package_constraints.txt`, pip took 10.0.1 - which
+lacks a function the test plugin patches, so every test errored before it
+ran, in an integration that has nothing to do with Bluetooth. The same script
+therefore also prints each exact pin of that file an installed library misses,
+and the install that follows puts back the release's version.
+
 <!-- {{/integration}} -->
 <!-- {{#addon}} -->
 The Python image behind a tag receives fixes without a new tag, so an image
