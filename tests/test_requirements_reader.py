@@ -88,3 +88,34 @@ def test_a_project_without_a_package_gets_no_copy(project: Path) -> None:
     dockerfile = (project / "Dockerfile.test").read_text()
     assert "lib/" not in dockerfile
     assert "{{" not in dockerfile
+
+
+def test_what_home_assistant_pins_is_put_back(project: Path, tmp_path: Path) -> None:
+    """A library pip took newer than the release ships is pinned back to it."""
+    import importlib.util
+    from importlib import metadata
+
+    main(["sync", str(project)])
+    spec = importlib.util.spec_from_file_location(
+        "ha_test_requirements", project / "scripts" / "ha_test_requirements.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    reader = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reader)
+
+    pytest_version = metadata.version("pytest")
+    constraints = tmp_path / "package_constraints.txt"
+    constraints.write_text(
+        "# what the release ships\n"
+        "pytest==0.0.1\n"
+        f"pluggy=={metadata.version('pluggy')}\n"
+        "not-installed-anywhere==1.0\n"
+        "uuid==1000000000.0.0\n"
+        "pycryptodome>=3.6.6\n",
+        encoding="utf-8",
+    )
+
+    assert reader._held_back(constraints) == ["pytest==0.0.1"]
+    assert reader._held_back(tmp_path / "missing.txt") == []
+    assert pytest_version != "0.0.1"
